@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.aranshayan/mcp-git-insights",
+  "title": "Git Insights",
+  "description": "Read-only Git history, blame, diff and changelog tools, limited to folders you allow.",
+  "repository": {
+    "url": "https://github.com/aranshayan/mcp-git-insights",
+    "source": "github"
+  },
+  "version": "0.1.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@aranshayan/mcp-git-insights",
+      "version": "0.1.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "named",
+          "name": "--root",
+          "description": "Folder whose repositories may be inspected (default: current directory)",
+          "format": "filepath",
+          "isRepeated": true
+        }
+      ]
+    }
+  ]
+}
