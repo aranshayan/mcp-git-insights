@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Hardened how `git` is run so that a repository's own config cannot make it execute commands. Upgrade if you inspect repositories you did not clone yourself.
+- `git_diff` without revisions now includes staged changes.
+
 ## 0.1.1
 
 - Published from GitHub Actions with npm trusted publishing, so the package now carries a provenance statement linking it to this repository and commit. No code changes.

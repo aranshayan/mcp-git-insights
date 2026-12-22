@@ -43,7 +43,7 @@ export function createServer(roots: string[]): McpServer {
     const [branch, head, status, remotes, recent, authors, count] = await Promise.all([
       runGit(dir, ["rev-parse", "--abbrev-ref", "HEAD"]).catch(() => "(no commits)"),
       runGit(dir, ["rev-parse", "--short", "HEAD"]).catch(() => ""),
-      runGit(dir, ["status", "--porcelain=v1", "-b"]),
+      runGit(dir, ["status", "--porcelain=v1", "-b", "--ignore-submodules=all"]),
       runGit(dir, ["remote", "-v"]),
       runGit(dir, ["log", "-5", `--format=%h${US}%an${US}%aI${US}%s`]).catch(() => ""),
       runGit(dir, ["shortlog", "-sn", "--no-merges", "HEAD"]).catch(() => ""),
@@ -132,9 +132,14 @@ export function createServer(roots: string[]): McpServer {
     },
     async ({ repo, base, head, path, stat_only, max_chars }) => {
       const dir = await resolveRepo(repo, roots);
-      const args = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", stat_only ? "--stat" : "--patch"];
+      const args = ["diff", "--no-color", "--no-ext-diff", "--no-textconv", "--ignore-submodules=all", stat_only ? "--stat" : "--patch"];
       if (base) args.push(assertRef(base, "base"));
       if (head) args.push(assertRef(head, "head"));
+      // Without revisions `git diff` compares with the index and would hide staged changes.
+      if (!base && !head) {
+        const hasCommits = await runGit(dir, ["rev-parse", "--verify", "--quiet", "HEAD"]).then(() => true, () => false);
+        args.push(hasCommits ? "HEAD" : "--cached");
+      }
       if (path) args.push("--", await safeRelPath(dir, path));
       return text(cap((await runGit(dir, args)) || "(no differences)", max_chars ?? 30_000));
     },
@@ -156,7 +161,7 @@ export function createServer(roots: string[]): McpServer {
       const start = start_line ?? 1;
       const end = Math.min(end_line ?? start + 49, start + 199);
       if (end < start) throw new Error("end_line must be >= start_line.");
-      const args = ["blame", "--line-porcelain", "-L", `${start},${end}`];
+      const args = ["blame", "--no-textconv", "--line-porcelain", "-L", `${start},${end}`];
       if (rev) args.push(assertRef(rev, "rev"));
       args.push("--", await safeRelPath(dir, path));
       const out = await runGit(dir, args);
