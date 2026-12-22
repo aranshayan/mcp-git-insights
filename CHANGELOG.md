@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.2
 
 - A repository whose Git data is stored outside the allowed roots (through a `.git` file, symlink or alternates) is now refused. Linked worktrees need their main repository inside a root too.
 - Hardened how `git` is run so that a repository's own config cannot make it execute commands. Upgrade if you inspect repositories you did not clone yourself.
