@@ -44,9 +44,8 @@ All tools are annotated `readOnlyHint`. Commit messages and file contents are un
 - **Patches are capped.** `git_show` and `git_diff` return at most `max_chars` (30,000 by default, 200,000 at most) and say so when they cut. `git_log` returns at most 200 commits per call, `git_blame` at most 200 lines.
 - **Binary files** are not shown. Diffs only report that they changed, because external diff and textconv drivers are turned off on purpose.
 - **Linked worktrees and shared clones** are refused unless the Git data they use is also inside a `--root`.
-- **Submodule changes** are not listed by `git_diff` or counted by `repo_summary`.
 - **Repository-local filters** are disabled, so in a repo that configured git-lfs only locally, LFS files may show as modified.
-- **Submodules** are not entered. A diff shows the submodule's old and new commit, and other tools see only the parent repository.
+- **Submodules** are not entered. Submodule changes are not listed by `git_diff` or counted by `repo_summary`; `git_show` on a commit still shows the old and new submodule commit, and other tools see only the parent repository.
 - **Shallow clones** only have the history that was fetched. `git_log`, `git_blame` and `changelog` stop at the shallow boundary, so release notes from an older tag can be incomplete or fail to find the tag.
 - **`changelog`** relies on Conventional Commit prefixes (`feat:`, `fix:` ...). Commits without one are listed under "Other changes", and merge commits are skipped.
 
