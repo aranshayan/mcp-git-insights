@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -61,5 +61,29 @@ describe("git_diff without revisions", () => {
   it("includes staged changes", async () => {
     git("-c", "filter.y.clean=", "-c", "filter.y.required=false", "add", "a.txt");
     expect((await h.call("git_diff")).text).toContain("diff --git a/a.txt");
+  });
+});
+
+describe("git data outside the allowed root", () => {
+  it("is refused for .git files and alternates", async () => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), "mcp-git-escape-")));
+    const [outside, root] = [join(base, "outside"), join(base, "root")];
+    const run = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, env }).toString().trim();
+    for (const d of [outside, join(root, "pointer"), join(root, "borrower")]) mkdirSync(d, { recursive: true });
+    run(outside, "init", "-q", "-b", "main");
+    run(outside, "commit", "-qm", "private", "--allow-empty");
+    writeFileSync(join(root, "pointer", ".git"), `gitdir: ${join(outside, ".git")}\n`);
+    run(join(root, "borrower"), "init", "-q", "-b", "main");
+    writeFileSync(join(root, "borrower", ".git", "objects", "info", "alternates"), `${join(outside, ".git", "objects")}\n`);
+    run(join(root, "borrower"), "update-ref", "refs/heads/main", run(outside, "rev-parse", "HEAD"));
+
+    const h2 = await connect(createServer([root]));
+    for (const repo of ["pointer", "borrower"]) {
+      const res = await h2.call("git_log", { repo: join(root, repo) });
+      expect(res.isError, repo).toBe(true);
+      expect(res.text).toContain("outside the allowed roots");
+    }
+    await h2.close();
+    rmSync(base, { recursive: true, force: true });
   });
 });

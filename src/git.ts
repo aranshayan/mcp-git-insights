@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { realpath } from "node:fs/promises";
+import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 
 export class GitError extends Error {
@@ -135,7 +135,41 @@ export async function resolveRepo(input: string | undefined, roots: string[]): P
   if (!realRoots.some((r) => within(r, realTop))) {
     throw new GitError("Repository root is outside the allowed roots.");
   }
+  await assertStorageInside(realTop, realRoots);
   return realTop;
+}
+
+/**
+ * The working tree being inside a root is not enough: a `.git` file, a symlink or
+ * `objects/info/alternates` can make git read history that is stored somewhere else.
+ */
+async function assertStorageInside(repo: string, realRoots: string[]): Promise<void> {
+  const refuse = () => new GitError("The repository keeps its Git data outside the allowed roots.");
+  const inside = async (dir: string): Promise<string> => {
+    const real = await realpath(dir).catch(() => {
+      throw refuse();
+    });
+    if (!realRoots.some((r) => within(r, real))) throw refuse();
+    return real;
+  };
+  const [gitDir = "", commonDir = ""] = (await runGit(repo, ["rev-parse", "--git-dir", "--git-common-dir"])).split("\n");
+  await inside(path.resolve(repo, gitDir));
+  const common = await inside(path.resolve(repo, commonDir));
+
+  // Alternates can chain, so follow each one. Paths are relative to the object directory naming them.
+  const queue = [await inside(path.join(common, "objects"))];
+  const seen = new Set(queue);
+  for (let objects = queue.pop(); objects; objects = queue.pop()) {
+    const list = await readFile(path.join(objects, "info", "alternates"), "utf8").catch(() => "");
+    for (const line of list.split("\n")) {
+      if (!line || line.startsWith("#")) continue;
+      const next = await inside(path.resolve(objects, line));
+      if (!seen.has(next)) {
+        seen.add(next);
+        queue.push(next);
+      }
+    }
+  }
 }
 
 /** Validates a repo-relative path and returns it in POSIX form. */
